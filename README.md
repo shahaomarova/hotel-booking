@@ -8,8 +8,6 @@
 
 ## Запуск
 
-Нужен Docker Desktop (желательно 6 ГБ памяти).
-
 ```bash
 docker compose up -d --build
 docker compose ps

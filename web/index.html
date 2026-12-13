@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StayFlow — бронирование отелей</title>
+<style>
+  :root {
+    --bg: #f6f4ef; --card: #ffffff; --ink: #1d1b16; --muted: #6f6a5f; --line: #e4dfd3;
+    --accent: #0f5c4d; --accent-soft: #dcefe9; --warn: #a3520f; --warn-soft: #fbe9d8;
+    --bad: #a1262c; --bad-soft: #f8dcdc; --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+  header { display: flex; align-items: center; gap: 28px; padding: 16px 32px; border-bottom: 1px solid var(--line); background: var(--card); position: sticky; top: 0; z-index: 5; }
+  header h1 { font-size: 19px; margin: 0; letter-spacing: -0.02em; }
+  header h1 span { color: var(--accent); }
+  nav button { background: none; border: 0; font: inherit; color: var(--muted); padding: 6px 2px; margin-right: 18px; cursor: pointer; border-bottom: 2px solid transparent; }
+  nav button.active { color: var(--ink); border-color: var(--accent); }
+  main { max-width: 1080px; margin: 0 auto; padding: 28px 32px 80px; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; margin-bottom: 20px; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
+  label { display: flex; flex-direction: column; font-size: 12px; color: var(--muted); gap: 4px; }
+  input, select { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 7px; background: #fff; min-width: 130px; }
+  button.primary { font: inherit; background: var(--accent); color: #fff; border: 0; padding: 9px 18px; border-radius: 7px; cursor: pointer; }
+  button.ghost { font: inherit; background: none; border: 1px solid var(--line); padding: 6px 12px; border-radius: 7px; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  .meta { color: var(--muted); font-size: 13px; }
+  .results { display: grid; gap: 12px; }
+  .hotel { display: grid; grid-template-columns: 1fr auto; gap: 8px; padding: 16px 18px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
+  .hotel h3 { margin: 0 0 2px; font-size: 16px; }
+  .price { text-align: right; }
+  .price b { font-size: 18px; display: block; }
+  .chips span { display: inline-block; font-size: 12px; background: var(--bg); border-radius: 20px; padding: 1px 9px; margin: 4px 4px 0 0; color: var(--muted); }
+  .badge { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 10px; border-radius: 20px; }
+  .PENDING { background: var(--warn-soft); color: var(--warn); }
+  .CONFIRMED, .SUCCEEDED { background: var(--accent-soft); color: var(--accent); }
+  .CANCELLED, .EXPIRED, .FAILED, .REFUNDED { background: var(--bad-soft); color: var(--bad); }
+  .timeline { list-style: none; padding: 0; margin: 12px 0 0; border-left: 2px solid var(--line); }
+  .timeline li { padding: 4px 0 8px 16px; position: relative; font-size: 14px; }
+  .timeline li::before { content: ""; position: absolute; left: -6px; top: 11px; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+  .timeline small { color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 500; }
+  pre { background: #1d1b16; color: #e9e4d6; padding: 14px; border-radius: 8px; overflow: auto; font-size: 12px; max-height: 380px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .grid2 > * { min-width: 0; overflow-x: auto; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
+  .ok { background: #2e9b6a; } .down { background: var(--bad); }
+  .hidden { display: none; }
+  dialog { border: 0; border-radius: 12px; padding: 24px; width: 420px; box-shadow: 0 20px 60px rgba(0,0,0,.2); }
+  dialog::backdrop { background: rgba(29,27,22,.35); }
+  .err { color: var(--bad); font-size: 14px; margin-top: 8px; }
+  @media (max-width: 760px) { .grid2 { grid-template-columns: 1fr; } header { flex-wrap: wrap; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Stay<span>Flow</span></h1>
+  <nav>
+    <button data-tab="search" class="active">Поиск</button>
+    <button data-tab="mine">Мои брони</button>
+    <button data-tab="system">Система</button>
+  </nav>
+</header>
+
+<main>
+  <!-- поиск -->
+  <section id="tab-search">
+    <div class="panel">
+      <div class="row">
+        <label>Город <select id="city"></select></label>
+        <label>Заезд <input type="date" id="checkIn"></label>
+        <label>Выезд <input type="date" id="checkOut"></label>
+        <label>Гостей <input type="number" id="guests" value="2" min="1" max="10" style="min-width:80px"></label>
+        <button class="primary" id="searchBtn">Найти</button>
+      </div>
+      <p class="meta" id="searchMeta"></p>
+    </div>
+    <div id="tracker" class="panel hidden"></div>
+    <div class="results" id="results"></div>
+  </section>
+
+  <!-- мои брони -->
+  <section id="tab-mine" class="hidden">
+    <div class="panel">
+      <div class="row">
+        <label>Email <input type="email" id="myEmail" placeholder="you@mail.kz" style="min-width:260px"></label>
+        <button class="primary" id="myBtn">Показать</button>
+      </div>
+    </div>
+    <div class="grid2">
+      <div class="panel"><h3 style="margin-top:0">Брони <span class="meta">(PostgreSQL, primary)</span></h3><div id="myList" class="meta">—</div></div>
+      <div class="panel"><h3 style="margin-top:0">Уведомления <span class="meta">(MongoDB)</span></h3><div id="myNotes" class="meta">—</div></div>
+    </div>
+  </section>
+
+  <!-- система -->
+  <section id="tab-system" class="hidden">
+    <div class="panel"><div class="row" style="justify-content:space-between"><h3 style="margin:0">Состояние сервисов</h3><button class="ghost" id="sysRefresh">Обновить</button></div><div id="health" style="margin-top:12px"></div></div>
+    <div class="grid2">
+      <div class="panel"><h3 style="margin-top:0">Репликация PostgreSQL</h3><div id="repl"></div></div>
+      <div class="panel"><h3 style="margin-top:0">Transactional outbox</h3><div id="outbox"></div><h3>События в MongoDB</h3><div id="mstats"></div></div>
+    </div>
+    <div class="panel"><h3 style="margin-top:0">Партиции</h3><div id="parts"></div></div>
+    <div class="panel"><h3 style="margin-top:0">План поискового запроса <span class="meta">(EXPLAIN ANALYZE)</span></h3><pre id="explain">—</pre></div>
+  </section>
+</main>
+
+<dialog id="bookDlg">
+  <h3 style="margin-top:0" id="dlgTitle"></h3>
+  <p class="meta" id="dlgSub"></p>
+  <div style="display:grid;gap:10px">
+    <label>Имя гостя <input id="gName" value="Шаха"></label>
+    <label>Email <input id="gEmail" type="email" value="guest@mail.kz"></label>
+    <p class="meta" style="margin:0">Подсказка: email с «fail» → платёж будет отклонён.</p>
+  </div>
+  <div class="err" id="dlgErr"></div>
+  <div class="row" style="justify-content:flex-end;margin-top:18px">
+    <button class="ghost" onclick="bookDlg.close()">Отмена</button>
+    <button class="primary" id="confirmBook">Забронировать</button>
+  </div>
+</dialog>
+
+<script>
+const API = { booking: "/api/booking", payments: "/api/payments", notify: "/api/notifications" };
+const $ = (id) => document.getElementById(id);
+const fmt = (n) => new Intl.NumberFormat("ru-RU").format(n) + " ₸";
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+const badge = (s) => `<span class="badge ${esc(s)}">${esc(s)}</span>`;
+let selected = null, pollTimer = null;
+
+async function api(url, opts = {}) {
+  const r = await fetch(url, { ...opts, headers: { "Content-Type": "application/json", ...(opts.headers || {}) } });
+  const body = r.headers.get("content-type")?.includes("json") ? await r.json() : await r.text();
+  if (!r.ok) throw new Error(typeof body === "string" ? body : (Array.isArray(body.detail) ? body.detail.map(d => d.msg).join("; ") : body.detail));
+  return body;
+}
+
+// вкладки
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("nav button").forEach(x => x.classList.toggle("active", x === b));
+  document.querySelectorAll("main > section").forEach(s => s.classList.toggle("hidden", s.id !== "tab-" + b.dataset.tab));
+  if (b.dataset.tab === "system") loadSystem();
+});
+
+// поиск
+function isoPlus(days) { const d = new Date(); d.setDate(d.getDate() + days); return d.toISOString().slice(0, 10); }
+$("checkIn").value = isoPlus(7); $("checkOut").value = isoPlus(9);
+
+(async () => {
+  try {
+    const cities = await api(`${API.booking}/cities`);
+    $("city").innerHTML = cities.map(c => `<option>${esc(c)}</option>`).join("");
+  } catch (e) { $("searchMeta").textContent = "Сервис бронирования недоступен: " + e.message; }
+})();
+
+$("searchBtn").onclick = async () => {
+  const q = new URLSearchParams({ city: $("city").value, check_in: $("checkIn").value, check_out: $("checkOut").value, guests: $("guests").value });
+  $("results").innerHTML = ""; $("searchMeta").textContent = "Ищем…";
+  try {
+    const t0 = performance.now();
+    const data = await api(`${API.booking}/search?${q}`);
+    $("searchMeta").textContent = `Найдено вариантов: ${data.count} · прочитано с ${data.read_from === "replica" ? "реплики" : "primary"} · ${Math.round(performance.now() - t0)} мс`;
+    $("results").innerHTML = data.results.map((r, i) => `
+      <div class="hotel">
+        <div>
+          <h3>${esc(r.hotel_name)} <span class="meta">${"★".repeat(r.stars)}</span></h3>
+          <div class="meta">${esc(r.room_type)} · до ${r.capacity} гостей · ${esc(r.address)} · свободно: ${r.available_rooms}</div>
+          <div class="chips">${(r.amenities || []).map(a => `<span>${esc(a)}</span>`).join("")}</div>
+        </div>
+        <div class="price"><b>${fmt(r.total_price)}</b><span class="meta">${fmt(r.price_per_night)} / ночь</span><br>
+          <button class="primary" style="margin-top:8px" data-i="${i}">Выбрать</button></div>
+      </div>`).join("");
+    $("results").querySelectorAll("button[data-i]").forEach(b => b.onclick = () => openBooking(data.results[b.dataset.i]));
+  } catch (e) { $("searchMeta").textContent = "Ошибка: " + e.message; }
+};
+
+function openBooking(r) {
+  selected = r;
+  $("dlgTitle").textContent = `${r.hotel_name} — ${r.room_type}`;
+  $("dlgSub").textContent = `${$("checkIn").value} → ${$("checkOut").value} · ${fmt(r.total_price)}`;
+  $("dlgErr").textContent = "";
+  bookDlg.showModal();
+}
+
+$("confirmBook").onclick = async () => {
+  const btn = $("confirmBook"); btn.disabled = true;
+  try {
+    const res = await api(`${API.booking}/reservations`, {
+      method: "POST",
+      headers: { "Idempotency-Key": crypto.randomUUID() },  // защита от повторов
+      body: JSON.stringify({ hotel_id: selected.hotel_id, room_type_id: selected.room_type_id,
+        check_in: $("checkIn").value, check_out: $("checkOut").value, rooms: 1,
+        guest_name: $("gName").value, guest_email: $("gEmail").value })
+    });
+    bookDlg.close();
+    $("myEmail").value = $("gEmail").value;
+    track(res.id);
+  } catch (e) { $("dlgErr").textContent = e.message; }
+  finally { btn.disabled = false; }
+};
+
+// статус брони
+function track(id) {
+  clearInterval(pollTimer);
+  const box = $("tracker"); box.classList.remove("hidden");
+  const tick = async () => {
+    const r = await api(`${API.booking}/reservations/${id}`).catch(() => null);
+    const p = await api(`${API.payments}/payments/by-reservation/${id}`).catch(() => null);
+    const tl = await api(`${API.notify}/timeline/${id}`).catch(() => null);
+    if (!r) return;
+    box.innerHTML = `
+      <div class="row" style="justify-content:space-between">
+        <div><b>Бронь ${esc(r.id.slice(0, 8))}</b> · ${esc(r.hotel_name)}, ${esc(r.room_type)} · ${esc(r.check_in)} → ${esc(r.check_out)}</div>
+        <div>${badge(r.status)} ${p ? "оплата " + badge(p.status) : '<span class="meta">ожидаем оплату…</span>'}</div>
+      </div>
+      ${r.status_reason ? `<p class="meta">${esc(r.status_reason)}</p>` : ""}
+      <ul class="timeline">${(tl?.events || []).map(e => `<li>${esc(e.type)} <small>${new Date(e.at).toLocaleTimeString()} · ${esc(e.source)}${e.reason ? " · " + esc(e.reason) : ""}</small></li>`).join("") || '<li><small>события ещё в пути через Kafka…</small></li>'}</ul>`;
+    if (["CANCELLED", "EXPIRED"].includes(r.status) || (r.status === "CONFIRMED" && tl?.events?.length >= 3)) clearInterval(pollTimer);
+  };
+  tick(); pollTimer = setInterval(tick, 1000);
+}
+
+// мои брони
+$("myBtn").onclick = loadMine;
+async function loadMine() {
+  const email = $("myEmail").value.trim(); if (!email) return;
+  try {
+    const list = await api(`${API.booking}/reservations?email=${encodeURIComponent(email)}`);
+    $("myList").innerHTML = list.length ? `<table><tr><th>Отель</th><th>Даты</th><th>Сумма</th><th>Статус</th><th></th></tr>${list.map(r => `
+      <tr><td>${esc(r.hotel_name)}<br><span class="meta">${esc(r.room_type)}</span></td><td>${esc(r.check_in)}<br>${esc(r.check_out)}</td>
+      <td>${fmt(r.total_price)}</td><td>${badge(r.status)}</td>
+      <td>${["PENDING","CONFIRMED"].includes(r.status) ? `<button class="ghost" data-c="${esc(r.id)}">Отменить</button>` : ""}</td></tr>`).join("")}</table>` : "Броней нет";
+    $("myList").querySelectorAll("button[data-c]").forEach(b => b.onclick = async () => {
+      b.disabled = true;
+      try { await api(`${API.booking}/reservations/${b.dataset.c}/cancel`, { method: "POST" }); } catch (e) { alert(e.message); }
+      setTimeout(loadMine, 800);
+    });
+  } catch (e) { $("myList").textContent = e.message; }
+  try {
+    const notes = await api(`${API.notify}/notifications?email=${encodeURIComponent(email)}`);
+    $("myNotes").innerHTML = notes.length ? notes.map(n => `<div style="padding:8px 0;border-bottom:1px solid var(--line)"><b>${esc(n.subject)}</b><br><span>${esc(n.body)}</span><br><small class="meta">${new Date(n.created_at).toLocaleString()} · ${esc(n.topic)}</small></div>`).join("") : "Уведомлений нет";
+  } catch (e) { $("myNotes").textContent = e.message; }
+}
+
+// система
+$("sysRefresh").onclick = loadSystem;
+function table(rows) {
+  if (!rows?.length) return '<span class="meta">пусто</span>';
+  const cols = Object.keys(rows[0]);
+  return `<table><tr>${cols.map(c => `<th>${esc(c)}</th>`).join("")}</tr>${rows.map(r => `<tr>${cols.map(c => `<td>${esc(typeof r[c] === "number" && !Number.isInteger(r[c]) ? r[c].toFixed(3) : r[c])}</td>`).join("")}</tr>`).join("")}</table>`;
+}
+async function loadSystem() {
+  const svc = [["booking", API.booking], ["payment", API.payments], ["notification", API.notify]];
+  const hs = await Promise.all(svc.map(([n, u]) => api(`${u}/health`).then(h => [n, h]).catch(e => [n, null])));
+  $("health").innerHTML = hs.map(([n, h]) => `<div style="padding:4px 0"><span class="dot ${h ? "ok" : "down"}"></span><b>${n}</b> <span class="meta">${h ? esc(JSON.stringify(h)) : "недоступен"}</span></div>`).join("");
+  api(`${API.booking}/admin/replication`).then(r => {
+    $("repl").innerHTML = `<p class="meta">WAL LSN на primary: ${esc(r.primary_wal_lsn)}</p>${table(r.primary)}<p class="meta">Реплика: ${esc(JSON.stringify(r.replica))}</p>`;
+  }).catch(e => $("repl").textContent = e.message);
+  api(`${API.booking}/admin/outbox`).then(r => $("outbox").innerHTML = table([r])).catch(e => $("outbox").textContent = e.message);
+  api(`${API.notify}/stats`).then(r => $("mstats").innerHTML = table(r.map(x => ({ event_type: x._id, count: x.count })))).catch(e => $("mstats").textContent = e.message);
+  api(`${API.booking}/admin/partitions`).then(r => $("parts").innerHTML = table(r)).catch(e => $("parts").textContent = e.message);
+  const q = new URLSearchParams({ city: $("city").value || "Almaty", check_in: $("checkIn").value, check_out: $("checkOut").value, guests: 2 });
+  api(`${API.booking}/admin/explain-search?${q}`).then(t => $("explain").textContent = t).catch(e => $("explain").textContent = e.message);
+}
+</script>
+</body>
+</html>

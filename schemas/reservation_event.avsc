@@ -1,0 +1,23 @@
+{
+  "type": "record",
+  "name": "ReservationEvent",
+  "namespace": "kz.hotel.booking",
+  "fields": [
+    {"name": "event_id", "type": "string"},
+    {"name": "event_type", "type": {"type": "enum", "name": "ReservationEventType",
+      "symbols": ["RESERVATION_CREATED", "RESERVATION_CONFIRMED", "RESERVATION_CANCELLED",
+                  "RESERVATION_EXPIRED", "REFUND_REQUESTED"]}},
+    {"name": "occurred_at", "type": {"type": "long", "logicalType": "timestamp-millis"}},
+    {"name": "reservation_id", "type": "string"},
+    {"name": "hotel_id", "type": "long"},
+    {"name": "room_type_id", "type": "long"},
+    {"name": "check_in", "type": {"type": "int", "logicalType": "date"}},
+    {"name": "check_out", "type": {"type": "int", "logicalType": "date"}},
+    {"name": "rooms", "type": "int"},
+    {"name": "total_price", "type": "long"},
+    {"name": "guest_name", "type": "string"},
+    {"name": "guest_email", "type": "string"},
+    {"name": "hotel_name", "type": ["null", "string"], "default": null},
+    {"name": "reason", "type": ["null", "string"], "default": null}
+  ]
+}

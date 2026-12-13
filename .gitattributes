@@ -1,0 +1,5 @@
+# только LF
+*.sh text eol=lf
+*.sql text eol=lf
+*.js text eol=lf
+*.conf text eol=lf

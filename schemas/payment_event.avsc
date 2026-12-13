@@ -1,0 +1,16 @@
+{
+  "type": "record",
+  "name": "PaymentEvent",
+  "namespace": "kz.hotel.payment",
+  "fields": [
+    {"name": "event_id", "type": "string"},
+    {"name": "event_type", "type": {"type": "enum", "name": "PaymentEventType",
+      "symbols": ["PAYMENT_SUCCEEDED", "PAYMENT_FAILED", "PAYMENT_REFUNDED"]}},
+    {"name": "occurred_at", "type": {"type": "long", "logicalType": "timestamp-millis"}},
+    {"name": "reservation_id", "type": "string"},
+    {"name": "hotel_id", "type": "long"},
+    {"name": "amount", "type": "long"},
+    {"name": "guest_email", "type": "string"},
+    {"name": "reason", "type": ["null", "string"], "default": null}
+  ]
+}

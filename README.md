@@ -58,28 +58,3 @@ booking-service:
     не оплачено за 2 минуты → EXPIRED, номер возвращается
     оплата пришла после EXPIRED → возврат денег
 ```
-
-## Темы курса
-
-| Тема | Где |
-|---|---|
-| Модели данных | таблицы в `db/booking/001_schema.sql`, документы в MongoDB |
-| Хранение и индексы | индексы в схеме, частичный индекс `reservations_pending_idx` |
-| Кодирование | Avro, схемы в `schemas/` |
-| Репликация | PostgreSQL primary → replica, Kafka с 3 копиями |
-| Партиционирование | `room_inventory` по месяцам, Kafka 6 партиций |
-| Транзакции | `reservations.py`: `FOR UPDATE` и CHECK против овербукинга |
-| Распределённые системы | сага с компенсацией, таймаут оплаты, повторная доставка |
-| Event-driven | Kafka, outbox, consumer groups |
-
-## Структура
-
-```
-db/                  схемы и тестовые данные
-schemas/             Avro-схемы событий
-common/hotelcommon/  общий код (Avro, Kafka, БД)
-services/            booking, payment, notification
-infra/               реплика PostgreSQL, топики Kafka, nginx
-web/index.html       сайт
-scripts/             проверки
-```

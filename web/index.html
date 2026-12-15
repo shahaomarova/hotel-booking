@@ -104,7 +104,6 @@
       <div class="panel"><h3 style="margin-top:0">Transactional outbox</h3><div id="outbox"></div><h3>События в MongoDB</h3><div id="mstats"></div></div>
     </div>
     <div class="panel"><h3 style="margin-top:0">Партиции</h3><div id="parts"></div></div>
-    <div class="panel"><h3 style="margin-top:0">План поискового запроса <span class="meta">(EXPLAIN ANALYZE)</span></h3><pre id="explain">—</pre></div>
   </section>
 </main>
 
@@ -262,8 +261,6 @@ async function loadSystem() {
   api(`${API.booking}/admin/outbox`).then(r => $("outbox").innerHTML = table([r])).catch(e => $("outbox").textContent = e.message);
   api(`${API.notify}/stats`).then(r => $("mstats").innerHTML = table(r.map(x => ({ event_type: x._id, count: x.count })))).catch(e => $("mstats").textContent = e.message);
   api(`${API.booking}/admin/partitions`).then(r => $("parts").innerHTML = table(r)).catch(e => $("parts").textContent = e.message);
-  const q = new URLSearchParams({ city: $("city").value || "Almaty", check_in: $("checkIn").value, check_out: $("checkOut").value, guests: 2 });
-  api(`${API.booking}/admin/explain-search?${q}`).then(t => $("explain").textContent = t).catch(e => $("explain").textContent = e.message);
 }
 </script>
 </body>
